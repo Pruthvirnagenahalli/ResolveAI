@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResolveAI — Intelligent Support Ticket Management</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#/dashboard" class="brand">
+          <span class="brand-mark">R</span>
+          <div>
+            <span class="brand-title">ResolveAI</span>
+            <span class="brand-sub">Support Ticket System</span>
+          </div>
+        </a>
+        <nav id="main-nav" class="nav-links hidden" aria-label="Primary navigation">
+          <button type="button" class="nav-btn" data-view="dashboard">Dashboard</button>
+          <button type="button" class="nav-btn" data-view="tickets">Tickets</button>
+          <button type="button" class="nav-btn" data-view="create">New Ticket</button>
+        </nav>
+        <div class="topbar-right">
+          <span id="db-pill" class="pill pill-muted">DB: checking...</span>
+          <div id="user-badge" class="user-badge hidden">
+            <span id="user-name" class="user-name"></span>
+            <span id="user-role" class="pill pill-role"></span>
+            <button id="logout-btn" type="button" class="btn btn-ghost btn-sm">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- Auth View -->
+      <section id="auth-view" class="auth-wrapper">
+        <div class="auth-card card">
+          <div class="auth-header">
+            <h1>Welcome to ResolveAI</h1>
+            <p class="muted">Sign in or create a customer account to manage support tickets, SLA deadlines, and triage workflows.</p>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Sign In</button>
+            <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Create Account</button>
+          </div>
+
+          <div id="auth-error" class="alert alert-error hidden"></div>
+
+          <form id="login-form" class="stack">
+            <div class="field">
+              <label for="login-email">Email Address</label>
+              <input id="login-email" type="email" required autocomplete="email" placeholder="you@company.com" />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter your password" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          </form>
+
+          <form id="register-form" class="stack hidden">
+            <div class="field">
+              <label for="reg-name">Full Name</label>
+              <input id="reg-name" type="text" required minlength="1" maxlength="255" placeholder="Jane Doe" />
+            </div>
+            <div class="field">
+              <label for="reg-email">Email Address</label>
+              <input id="reg-email" type="email" required autocomplete="email" placeholder="jane@company.com" />
+            </div>
+            <div class="field">
+              <label for="reg-password">Password (min 8 characters)</label>
+              <input id="reg-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Create a strong password" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Register Customer Account</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Dashboard View -->
+      <section id="dashboard-view" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1 id="dashboard-title">Dashboard</h1>
+            <p id="dashboard-subtitle" class="muted">Real-time support queue metrics and SLA compliance.</p>
+          </div>
+          <div class="actions-row">
+            <button id="dash-new-ticket-btn" type="button" class="btn btn-primary">+ New Ticket</button>
+            <button id="dash-export-btn" type="button" class="btn btn-secondary">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card card">
+            <span class="stat-label">Total Tickets</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card card">
+            <span class="stat-label">Open</span>
+            <strong id="stat-open" class="stat-value text-info">0</strong>
+          </div>
+          <div class="stat-card card">
+            <span class="stat-label">In Progress</span>
+            <strong id="stat-in-progress" class="stat-value text-warning">0</strong>
+          </div>
+          <div class="stat-card card">
+            <span class="stat-label">Resolved</span>
+            <strong id="stat-resolved" class="stat-value text-success">0</strong>
+          </div>
+          <div class="stat-card card stat-danger">
+            <span class="stat-label">Overdue SLA</span>
+            <strong id="stat-overdue" class="stat-value text-danger">0</strong>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <h2>Tickets by Priority</h2>
+            <div id="priority-breakdown" class="breakdown-list"></div>
+          </div>
+          <div class="card">
+            <h2>Tickets by Category</h2>
+            <div id="category-breakdown" class="breakdown-list"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Recent Tickets</h2>
+            <button id="view-all-tickets-btn" type="button" class="btn btn-ghost btn-sm">View all tickets &rarr;</button>
+          </div>
+          <div id="recent-tickets-container"></div>
+        </div>
+      </section>
+
+      <!-- Ticket List View -->
+      <section id="tickets-view" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1 id="tickets-heading">Support Tickets</h1>
+            <p id="tickets-subheading" class="muted">Search, filter, inspect SLA timers, and export records.</p>
+          </div>
+          <div class="actions-row">
+            <button id="list-new-ticket-btn" type="button" class="btn btn-primary">+ New Ticket</button>
+            <button id="list-export-btn" type="button" class="btn btn-secondary">Export CSV</button>
+          </div>
+        </div>
+
+        <form id="filter-form" class="card filters-grid">
+          <div class="field">
+            <label for="filter-search">Search</label>
+            <input id="filter-search" type="search" placeholder="Search title or description..." />
+          </div>
+          <div class="field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status">
+              <option value="">All Statuses</option>
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Pending">Pending</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-category">Category</label>
+            <select id="filter-category">
+              <option value="">All Categories</option>
+              <option value="Technical">Technical</option>
+              <option value="Billing">Billing</option>
+              <option value="Account">Account</option>
+              <option value="Security">Security</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-priority">Priority</label>
+            <select id="filter-priority">
+              <option value="">All Priorities</option>
+              <option value="Critical">Critical (1h SLA)</option>
+              <option value="High">High (4h SLA)</option>
+              <option value="Medium">Medium (24h SLA)</option>
+              <option value="Low">Low (72h SLA)</option>
+            </select>
+          </div>
+          <div id="filter-agent-wrap" class="field hidden">
+            <label for="filter-agent">Assigned Agent</label>
+            <select id="filter-agent">
+              <option value="">All Agents</option>
+            </select>
+          </div>
+          <div class="field filter-checkbox">
+            <label class="checkbox-label">
+              <input id="filter-overdue" type="checkbox" />
+              <span>Overdue SLA only</span>
+            </label>
+          </div>
+          <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            <button id="reset-filters-btn" type="button" class="btn btn-ghost">Reset</button>
+          </div>
+        </form>
+
+        <div class="card">
+          <div id="tickets-table-container"></div>
+          <div id="pagination-bar" class="pagination-bar hidden">
+            <button id="prev-page-btn" type="button" class="btn btn-secondary btn-sm">Previous</button>
+            <span id="page-info" class="muted"></span>
+            <button id="next-page-btn" type="button" class="btn btn-secondary btn-sm">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Create Ticket View -->
+      <section id="create-view" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1>Create Support Ticket</h1>
+            <p class="muted">Submit an issue. Explainable keyword rules automatically identify category, priority, and suggested next steps when left on auto.</p>
+          </div>
+          <button id="back-from-create-btn" type="button" class="btn btn-secondary">&larr; Back to Tickets</button>
+        </div>
+
+        <div class="two-col-grid create-layout">
+          <form id="create-ticket-form" class="card stack">
+            <div id="create-error" class="alert alert-error hidden"></div>
+            <div class="field">
+              <label for="ticket-title">Title</label>
+              <input id="ticket-title" type="text" required minlength="3" maxlength="255" placeholder="e.g., Database timeout error on billing checkout" />
+            </div>
+            <div class="field">
+              <label for="ticket-description">Description</label>
+              <textarea id="ticket-description" required minlength="5" maxlength="5000" rows="6" placeholder="Describe what happened, error messages, impact, and steps to reproduce..."></textarea>
+            </div>
+            <div class="two-col-grid">
+              <div class="field">
+                <label for="ticket-category">Category (Optional)</label>
+                <select id="ticket-category">
+                  <option value="">Auto-classify (Rule-based)</option>
+                  <option value="Technical">Technical</option>
+                  <option value="Billing">Billing</option>
+                  <option value="Account">Account</option>
+                  <option value="Security">Security</option>
+                  <option value="General">General</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ticket-priority">Priority (Optional)</label>
+                <select id="ticket-priority">
+                  <option value="">Auto-classify (Rule-based)</option>
+                  <option value="Critical">Critical (1h SLA)</option>
+                  <option value="High">High (4h SLA)</option>
+                  <option value="Medium">Medium (24h SLA)</option>
+                  <option value="Low">Low (72h SLA)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Ticket</button>
+          </form>
+
+          <div class="card stack">
+            <h2>SLA Policy &amp; Rule-Based Triage</h2>
+            <ul class="sla-guide">
+              <li><strong>Critical:</strong> 1 hour response/resolution SLA</li>
+              <li><strong>High:</strong> 4 hours SLA</li>
+              <li><strong>Medium:</strong> 24 hours SLA</li>
+              <li><strong>Low:</strong> 72 hours SLA</li>
+            </ul>
+            <p class="muted">
+              ResolveAI uses transparent keyword rules (no black-box AI model) to tag incoming tickets, list matched keywords, explain why a category/priority was chosen, and suggest initial troubleshooting steps.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ticket Detail View -->
+      <section id="detail-view" class="view hidden">
+        <div class="section-header">
+          <div>
+            <button id="back-to-list-btn" type="button" class="btn btn-ghost btn-sm">&larr; Back to Tickets</button>
+            <h1 id="detail-title">Ticket #</h1>
+          </div>
+          <div id="detail-badges" class="actions-row"></div>
+        </div>
+
+        <div class="detail-grid">
+          <div class="stack">
+            <div class="card stack">
+              <h2>Description</h2>
+              <p id="detail-description" class="detail-desc"></p>
+              <div class="meta-grid">
+                <div><span class="meta-label">Created By</span><strong id="detail-created-by">-</strong></div>
+                <div><span class="meta-label">Assigned To</span><strong id="detail-assigned-to">Unassigned</strong></div>
+                <div><span class="meta-label">Created At</span><strong id="detail-created-at">-</strong></div>
+                <div><span class="meta-label">Updated At</span><strong id="detail-updated-at">-</strong></div>
+                <div><span class="meta-label">Resolved At</span><strong id="detail-resolved-at">-</strong></div>
+                <div><span class="meta-label">SLA Target</span><strong id="detail-sla-target">-</strong></div>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <h2>Explainable Rule-Based Classification</h2>
+              <p id="detail-class-explanation" class="muted"></p>
+              <div>
+                <span class="meta-label">Matched Keywords</span>
+                <div id="detail-keywords" class="chips-row"></div>
+              </div>
+              <div class="suggestion-box">
+                <span class="meta-label">Suggested Resolution</span>
+                <p id="detail-suggestion"></p>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <h2>Ticket History</h2>
+              <div id="detail-history" class="history-timeline"></div>
+            </div>
+          </div>
+
+          <aside class="stack">
+            <div class="card stack">
+              <h2>SLA Status</h2>
+              <div id="detail-sla-box" class="sla-box"></div>
+            </div>
+
+            <div id="agent-admin-controls" class="card stack hidden">
+              <h2>Manage Ticket</h2>
+              <form id="status-form" class="stack">
+                <div class="field">
+                  <label for="detail-status-select">Status</label>
+                  <select id="detail-status-select">
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Closed">Closed</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Update Status</button>
+              </form>
+
+              <hr class="divider" />
+
+              <form id="edit-ticket-form" class="stack">
+                <div class="field">
+                  <label for="edit-title">Title</label>
+                  <input id="edit-title" type="text" required minlength="3" maxlength="255" />
+                </div>
+                <div class="field">
+                  <label for="edit-description">Description</label>
+                  <textarea id="edit-description" required minlength="5" maxlength="5000" rows="4"></textarea>
+                </div>
+                <div class="field">
+                  <label for="edit-category">Category</label>
+                  <select id="edit-category">
+                    <option value="Technical">Technical</option>
+                    <option value="Billing">Billing</option>
+                    <option value="Account">Account</option>
+                    <option value="Security">Security</option>
+                    <option value="General">General</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="edit-priority">Priority</label>
+                  <select id="edit-priority">
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-block">Save Changes</button>
+              </form>
+            </div>
+
+            <div id="admin-only-controls" class="card stack hidden">
+              <h2>Admin Controls</h2>
+              <form id="assign-form" class="stack">
+                <div class="field">
+                  <label for="assign-agent-select">Assign to Agent</label>
+                  <select id="assign-agent-select" required></select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Assign Agent</button>
+              </form>
+              <hr class="divider" />
+              <button id="delete-ticket-btn" type="button" class="btn btn-danger btn-block">Delete Ticket</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
